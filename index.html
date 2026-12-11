@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LedgerFlow｜個人記帳儀表板</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">◈</div>
+          <div>
+            <div class="brand-title">LedgerFlow</div>
+            <div class="brand-sub">個人財務記帳中心</div>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="關閉選單">✕</button>
+      </div>
+
+      <div id="connectionStatusBox" class="status-card status-demo">
+        <div class="status-row">
+          <span class="status-dot"></span>
+          <span id="connectionStatusLabel" class="status-label">Demo 展示模式</span>
+        </div>
+        <p id="connectionStatusDesc" class="status-desc">目前顯示範例資料，不會影響你的 Google 試算表。</p>
+        <div class="status-actions">
+          <button id="openConnectModalBtn" class="btn btn-sm btn-outline-accent full-width">連線我的試算表</button>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="主導覽">
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-icon">◫</span>
+          <span>總覽儀表板</span>
+        </button>
+        <button class="nav-item" data-view="transactions">
+          <span class="nav-icon">☰</span>
+          <span>帳目明細表</span>
+        </button>
+        <button class="nav-item" data-view="manage">
+          <span class="nav-icon">⛁</span>
+          <span>帳戶與分類</span>
+        </button>
+        <button class="nav-item" data-view="guide">
+          <span class="nav-icon">?</span>
+          <span>試算表串接教學</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="sidebarAddTxBtn" class="btn btn-primary full-width">
+          <span>＋ 新增一筆帳目</span>
+        </button>
+        <button id="resetDemoBtn" class="btn btn-ghost btn-sm full-width">
+          重設 Demo 範例資料
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only" aria-label="開啟選單">☰</button>
+          <div>
+            <h1 id="pageTitle" class="page-title">總覽儀表板</h1>
+            <p id="pageSubtitle" class="page-subtitle">掌握本月收支、帳戶餘額與消費趨勢</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="month-switcher" id="monthSwitcher">
+            <button id="prevMonthBtn" class="icon-btn" title="上個月" aria-label="上個月">‹</button>
+            <input id="activeMonthInput" type="month" class="month-input" aria-label="選擇統計月份" />
+            <button id="nextMonthBtn" class="icon-btn" title="下個月" aria-label="下個月">›</button>
+            <button id="allMonthsBtn" class="btn btn-xs btn-ghost" title="切換當月或全部期間">全部</button>
+          </div>
+
+          <button id="syncBtn" class="btn btn-ghost hidden" title="重新從 Google 試算表同步">
+            ↻ 同步
+          </button>
+          <button id="topbarAddTxBtn" class="btn btn-primary">
+            ＋ 記一筆
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="content">
+        <!-- VIEW: OVERVIEW -->
+        <section id="view-overview" class="view active">
+          <!-- KPI Grid -->
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label" id="kpiIncomeLabel">本月總收入</span>
+                <span class="kpi-badge badge-income">IN</span>
+              </div>
+              <div class="kpi-value mono text-income" id="kpiIncome">NT$ 0</div>
+              <div class="kpi-foot" id="kpiIncomeCount">0 筆收入</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label" id="kpiExpenseLabel">本月總支出</span>
+                <span class="kpi-badge badge-expense">OUT</span>
+              </div>
+              <div class="kpi-value mono text-expense" id="kpiExpense">NT$ 0</div>
+              <div class="kpi-foot" id="kpiExpenseCount">0 筆支出</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label" id="kpiNetLabel">本月淨結餘</span>
+                <span class="kpi-badge badge-neutral">NET</span>
+              </div>
+              <div class="kpi-value mono" id="kpiNet">NT$ 0</div>
+              <div class="kpi-foot" id="kpiSavingsRate">儲蓄率 —</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-head">
+                <span class="kpi-label">總資產淨額</span>
+                <span class="kpi-badge badge-accent">ALL</span>
+              </div>
+              <div class="kpi-value mono text-accent" id="kpiTotalAssets">NT$ 0</div>
+              <div class="kpi-foot" id="kpiAccountCount">0 個帳戶合計</div>
+            </article>
+          </div>
+
+          <!-- Charts & Accounts Grid -->
+          <div class="dashboard-grid">
+            <article class="panel panel-trend">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">近 6 個月收支趨勢</h2>
+                  <p class="panel-desc">比較每月收入與支出變化（不含帳戶互轉）</p>
+                </div>
+              </div>
+              <div class="chart-box">
+                <canvas id="trendChart"></canvas>
+                <div id="trendChartFallback" class="chart-fallback hidden"></div>
+              </div>
+            </article>
+
+            <article class="panel panel-category">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title" id="categoryChartTitle">支出分類佔比</h2>
+                  <p class="panel-desc" id="categoryChartDesc">快速找出主要開銷來源</p>
+                </div>
+              </div>
+              <div class="category-chart-wrap">
+                <div class="chart-box chart-box-doughnut">
+                  <canvas id="categoryChart"></canvas>
+                  <div id="categoryChartFallback" class="chart-fallback hidden"></div>
+                </div>
+                <ul id="categoryBreakdownList" class="breakdown-list"></ul>
+              </div>
+            </article>
+
+            <article class="panel panel-accounts">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">各帳戶即時餘額</h2>
+                  <p class="panel-desc">期初餘額 ＋ 收入 － 支出 ± 轉帳</p>
+                </div>
+                <button class="btn btn-xs btn-ghost" data-goto-view="manage">管理帳戶 →</button>
+              </div>
+              <div id="overviewAccountsGrid" class="accounts-mini-grid"></div>
+            </article>
+
+            <article class="panel panel-recent">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">近期帳目明細</h2>
+                  <p class="panel-desc">最新 8 筆收支與轉帳紀錄</p>
+                </div>
+                <button class="btn btn-xs btn-ghost" data-goto-view="transactions">查看全部 →</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table compact">
+                  <thead>
+                    <tr>
+                      <th>日期</th>
+                      <th>分類</th>
+                      <th>帳戶</th>
+                      <th>備註</th>
+                      <th class="text-right">金額</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recentTxBody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW: TRANSACTIONS -->
+        <section id="view-transactions" class="view">
+          <div class="panel">
+            <div class="filter-bar">
+              <div class="filter-group">
+                <label for="filterSearch">搜尋關鍵字</label>
+                <input id="filterSearch" type="search" placeholder="搜尋備註、分類、帳戶..." />
+              </div>
+              <div class="filter-group">
+                <label for="filterType">類型</label>
+                <select id="filterType">
+                  <option value="all">全部類型</option>
+                  <option value="expense">支出</option>
+                  <option value="income">收入</option>
+                  <option value="transfer">帳戶轉帳</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label for="filterCategory">分類</label>
+                <select id="filterCategory">
+                  <option value="all">全部分類</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label for="filterAccount">帳戶</label>
+                <select id="filterAccount">
+                  <option value="all">全部帳戶</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label for="filterDateFrom">起始日期</label>
+                <input id="filterDateFrom" type="date" />
+              </div>
+              <div class="filter-group">
+                <label for="filterDateTo">結束日期</label>
+                <input id="filterDateTo" type="date" />
+              </div>
+              <div class="filter-group">
+                <label for="filterSort">排序</label>
+                <select id="filterSort">
+                  <option value="date_desc">日期：新 → 舊</option>
+                  <option value="date_asc">日期：舊 → 新</option>
+                  <option value="amount_desc">金額：高 → 低</option>
+                  <option value="amount_asc">金額：低 → 高</option>
+                </select>
+              </div>
+              <div class="filter-actions">
+                <button id="clearFiltersBtn" class="btn btn-ghost btn-sm">清除條件</button>
+                <button id="exportCsvBtn" class="btn btn-outline-accent btn-sm">匯出 CSV</button>
+              </div>
+            </div>
+
+            <div class="table-summary-bar" id="txSummaryBar">
+              <span>顯示 0 筆資料</span>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>日期</th>
+                    <th>類型</th>
+                    <th>分類</th>
+                    <th>帳戶 / 流向</th>
+                    <th>備註</th>
+                    <th class="text-right">金額</th>
+                    <th class="text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="txTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: MANAGE ACCOUNTS & CATEGORIES -->
+        <section id="view-manage" class="view">
+          <div class="manage-grid">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">帳戶管理</h2>
+                  <p class="panel-desc">設定現金、銀行、信用卡與電子支付的期初餘額</p>
+                </div>
+                <button id="addAccountBtn" class="btn btn-sm btn-primary">＋ 新增帳戶</button>
+              </div>
+              <div id="manageAccountsList" class="manage-accounts-list"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">分類管理</h2>
+                  <p class="panel-desc">自訂支出與收入分類，即時同步到記帳選單與試算表</p>
+                </div>
+                <button id="addCategoryBtn" class="btn btn-sm btn-primary">＋ 新增分類</button>
+              </div>
+
+              <div class="category-manage-sections">
+                <div>
+                  <h3 class="sub-heading text-expense">支出分類</h3>
+                  <div id="expenseCategoryChips" class="chip-grid"></div>
+                </div>
+                <div>
+                  <h3 class="sub-heading text-income">收入分類</h3>
+                  <div id="incomeCategoryChips" class="chip-grid"></div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW: SETUP GUIDE -->
+        <section id="view-guide" class="view">
+          <div class="panel guide-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Google 試算表 × GitHub Pages 免費部署教學</h2>
+                <p class="panel-desc">只需要 5 分鐘設定，就能從 GitHub 網址安全讀寫你自己的 Google 試算表</p>
+              </div>
+              <button id="guideConnectBtn" class="btn btn-primary btn-sm">立即輸入連線設定</button>
+            </div>
+
+            <div class="guide-steps">
+              <div class="guide-step">
+                <div class="step-num">1</div>
+                <div>
+                  <h3>建立 Google 試算表並貼上 GAS 後端程式</h3>
+                  <p>打開 Google Drive 新增一份試算表，點擊上方選單 <strong>擴充功能 → Apps Script</strong>，將專案中 <code>gas/Code.gs</code> 的程式碼完整貼上。</p>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="step-num">2</div>
+                <div>
+                  <h3>設定你的存取密碼 (API_TOKEN)</h3>
+                  <p>修改 <code>Code.gs</code> 第 15 行的 <code>API_TOKEN</code>（例如改成你自己記得的複雜密碼），按下存檔。系統首次連線時會自動建立「明細」、「帳戶」、「分類」三個工作表。</p>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="step-num">3</div>
+                <div>
+                  <h3>部署為網頁應用程式 (Web App)</h3>
+                  <p>點擊 Apps Script 右上角 <strong>部署 → 新增部署作業</strong>，類型選「網頁應用程式」，執行身分選「<strong>我</strong>」，誰可以存取選「<strong>所有人</strong>」，完成授權後複製 <code>https://script.google.com/macros/s/.../exec</code> 網址。</p>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="step-num">4</div>
+                <div>
+                  <h3>開啟 GitHub Pages（讓你在網路上直接瀏覽）</h3>
+                  <p>將此專案推上你的 GitHub Repository，到 <strong>Settings → Pages</strong>，Source 選擇 <code>Deploy from a branch</code>（<code>main</code> / <code>root</code>），幾十秒後即可透過 GitHub Pages 網址開啟此儀表板。</p>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="step-num">5</div>
+                <div>
+                  <h3>在左側點擊「連線我的試算表」</h3>
+                  <p>填入你的 GAS Web App 網址與 API_TOKEN 即可開始真實記帳；未輸入密碼的訪客只會看到 Demo 展示資料，完全無法存取你的試算表。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT TRANSACTION -->
+  <div id="txModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+    <div class="modal-backdrop" data-close-modal="txModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="txModalTitle">新增一筆帳目</h2>
+        <button class="icon-btn" data-close-modal="txModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="txForm" class="modal-body">
+        <input type="hidden" id="txId" />
+
+        <div class="type-segment" role="radiogroup" aria-label="帳目類型">
+          <button type="button" class="segment-btn active" data-tx-type="expense">支出</button>
+          <button type="button" class="segment-btn" data-tx-type="income">收入</button>
+          <button type="button" class="segment-btn" data-tx-type="transfer">帳戶轉帳</button>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="txDate">日期</label>
+            <input id="txDate" type="date" required />
+          </div>
+          <div class="form-field">
+            <label for="txAmount">金額 (TWD)</label>
+            <input id="txAmount" type="number" min="1" step="1" placeholder="例如 180" required />
+          </div>
+        </div>
+
+        <div class="form-row-2" id="txCategoryAccountRow">
+          <div class="form-field" id="txCategoryField">
+            <label for="txCategory">分類</label>
+            <select id="txCategory" required></select>
+          </div>
+          <div class="form-field">
+            <label for="txAccount" id="txAccountLabel">付款帳戶</label>
+            <select id="txAccount" required></select>
+          </div>
+        </div>
+
+        <div class="form-field hidden" id="txToAccountField">
+          <label for="txToAccount">轉入帳戶</label>
+          <select id="txToAccount"></select>
+        </div>
+
+        <div class="form-field">
+          <label for="txNote">備註說明（選填）</label>
+          <input id="txNote" type="text" maxlength="120" placeholder="例如：午餐便當、信用卡繳費..." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="txModal">取消</button>
+          <button type="submit" id="txSubmitBtn" class="btn btn-primary">儲存帳目</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONNECT GOOGLE SHEETS -->
+  <div id="connectModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="connectModalTitle">
+    <div class="modal-backdrop" data-close-modal="connectModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="connectModalTitle">連線 Google 試算表 (GAS)</h2>
+        <button class="icon-btn" data-close-modal="connectModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="connectForm" class="modal-body">
+        <div class="form-field">
+          <label for="gasUrlInput">Google Apps Script 網頁應用程式網址</label>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" required />
+        </div>
+
+        <div class="form-field">
+          <label for="gasTokenInput">存取密碼 (API_TOKEN)</label>
+          <input id="gasTokenInput" type="password" placeholder="你在 Code.gs 設定的密碼" required />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="rememberConnCheckbox" type="checkbox" checked />
+          <span>記住連線設定在此瀏覽器（共用電腦請取消勾選）</span>
+        </label>
+
+        <div id="connectErrorBox" class="alert-error hidden"></div>
+
+        <div class="modal-footer space-between">
+          <button type="button" id="disconnectBtn" class="btn btn-danger-ghost hidden">中斷連線回 Demo</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" data-close-modal="connectModal">取消</button>
+            <button type="submit" id="connectSubmitBtn" class="btn btn-primary">驗證並載入資料</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ACCOUNT -->
+  <div id="accountModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+    <div class="modal-backdrop" data-close-modal="accountModal"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="accountModalTitle">新增帳戶</h2>
+        <button class="icon-btn" data-close-modal="accountModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="accountForm" class="modal-body">
+        <input type="hidden" id="accountId" />
+        <div class="form-field">
+          <label for="accountName">帳戶名稱</label>
+          <input id="accountName" type="text" maxlength="40" placeholder="例如：台新 Richart、國泰 CUBE 卡" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="accountType">帳戶類型</label>
+            <select id="accountType">
+              <option value="cash">💵 現金</option>
+              <option value="bank">🏦 銀行帳戶</option>
+              <option value="credit">💳 信用卡</option>
+              <option value="ewallet">📱 電子支付</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="accountInitialBalance">期初餘額 (TWD)</label>
+            <input id="accountInitialBalance" type="number" step="1" value="0" required />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="accountNote">備註（選填）</label>
+          <input id="accountNote" type="text" maxlength="80" placeholder="例如：每月 15 日結帳" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="accountModal">取消</button>
+          <button type="submit" class="btn btn-primary">儲存帳戶</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CATEGORY -->
+  <div id="categoryModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+    <div class="modal-backdrop" data-close-modal="categoryModal"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="categoryModalTitle">新增分類</h2>
+        <button class="icon-btn" data-close-modal="categoryModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="categoryForm" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="categoryType">類型</label>
+            <select id="categoryType">
+              <option value="expense">支出分類</option>
+              <option value="income">收入分類</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="categoryIcon">圖示 (Emoji)</label>
+            <input id="categoryIcon" type="text" maxlength="4" value="📌" required />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="categoryName">分類名稱</label>
+          <input id="categoryName" type="text" maxlength="20" placeholder="例如：寵物用品、健身房" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="categoryModal">取消</button>
+          <button type="submit" class="btn btn-primary">新增分類</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
